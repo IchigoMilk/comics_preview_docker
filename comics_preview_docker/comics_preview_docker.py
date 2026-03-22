@@ -115,6 +115,7 @@ class ComicsPreviewDocker(DockWidget):
         self._current_index = 0
         self._spread_mode = False
         self._use_merged = False  # False → preview.png  True → mergedimage.png
+        self._rtl = False         # True = rightToLeft (manga)
 
         self._build_ui()
         self._refresh_nav()
@@ -254,8 +255,11 @@ class ComicsPreviewDocker(DockWidget):
         self._project_name = data.get(
             "projectName", os.path.basename(self._project_url)
         )
+        self._rtl = data.get("readingDirection", "leftToRight") == "rightToLeft"
         self._project_label.setText(self._project_name)
-        self._project_label.setToolTip(config_path)
+        self._project_label.setToolTip(
+            "{} ({})".format(config_path, "右→左" if self._rtl else "左→右")
+        )
         self._current_index = 0
         self._refresh_nav()
         self._render()
@@ -410,11 +414,20 @@ class ComicsPreviewDocker(DockWidget):
         """Update the viewer widget(s) for the current page index."""
         idx = self._current_index
         if self._spread_mode:
-            # Even-index pages appear on the right (recto); odd on the left (verso).
-            if idx % 2 == 0:
-                left_idx, right_idx = idx - 1, idx
+            # rightToLeft (manga): index 0 is on the right (recto).
+            #   even index → right,  odd index → left
+            # leftToRight (Western): index 0 is on the left (recto).
+            #   even index → left,  odd index → right
+            if self._rtl:
+                if idx % 2 == 0:
+                    left_idx, right_idx = idx + 1, idx
+                else:
+                    left_idx, right_idx = idx, idx - 1
             else:
-                left_idx, right_idx = idx, idx + 1
+                if idx % 2 == 0:
+                    left_idx, right_idx = idx, idx + 1
+                else:
+                    left_idx, right_idx = idx - 1, idx
             self._left_viewer.set_image(self._load_image(left_idx))
             self._right_viewer.set_image(self._load_image(right_idx))
         else:
