@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=comics_preview_docker
+Name=Comics Preview Docker
+Comment=Preview panel for comic pages managed by Comics Project Management Tools.
