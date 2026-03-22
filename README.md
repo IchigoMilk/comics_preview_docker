@@ -65,6 +65,11 @@ This gives a crisper image but can be much slower for high-resolution files.
 - Krita 5.0 or newer (PyQt5 or PyQt6)
 - Comics Project Management Tools plugin (built into Krita) — needed to create the `comicConfig.json` project file
 
+## Note ૮₍  ᴗ  ̫ ᴗ  ₎ა
+
+Only tested on Linux with a right-to-left (manga) project.
+macOS, Windows, and LTR projects are untested.
+
 ## License
 
 GPL-3.0-or-later
