@@ -342,7 +342,11 @@ class ComicsPreviewDocker(DockWidget):
         if not self._pages:
             return
         step = 2 if self._spread_mode else 1
-        self._current_index = max(0, self._current_index - step)
+        # RTL: ◀ button is visually "forward" (higher index)
+        if self._rtl:
+            self._current_index = min(len(self._pages) - 1, self._current_index + step)
+        else:
+            self._current_index = max(0, self._current_index - step)
         self._refresh_nav()
         self._render()
 
@@ -350,7 +354,11 @@ class ComicsPreviewDocker(DockWidget):
         if not self._pages:
             return
         step = 2 if self._spread_mode else 1
-        self._current_index = min(len(self._pages) - 1, self._current_index + step)
+        # RTL: ▶ button is visually "backward" (lower index)
+        if self._rtl:
+            self._current_index = max(0, self._current_index - step)
+        else:
+            self._current_index = min(len(self._pages) - 1, self._current_index + step)
         self._refresh_nav()
         self._render()
 
@@ -380,10 +388,19 @@ class ComicsPreviewDocker(DockWidget):
         total = len(self._pages)
         idx = self._current_index
         has = total > 0
-        self._first_btn.setEnabled(has and idx > 0)
-        self._prev_btn.setEnabled(has and idx > 0)
-        self._next_btn.setEnabled(has and idx < total - 1)
-        self._last_btn.setEnabled(has and idx < total - 1)
+        can_go_lower = has and idx > 0
+        can_go_higher = has and idx < total - 1
+        # RTL: ⏮◀ advance the story (higher index); ▶⏭ go back (lower index)
+        if self._rtl:
+            self._first_btn.setEnabled(can_go_higher)
+            self._prev_btn.setEnabled(can_go_higher)
+            self._next_btn.setEnabled(can_go_lower)
+            self._last_btn.setEnabled(can_go_lower)
+        else:
+            self._first_btn.setEnabled(can_go_lower)
+            self._prev_btn.setEnabled(can_go_lower)
+            self._next_btn.setEnabled(can_go_higher)
+            self._last_btn.setEnabled(can_go_higher)
         self._page_label.setText(
             "{} / {}".format(idx + 1, total) if has else "— / —"
         )
