@@ -28,15 +28,16 @@ try:
         QWidget, QVBoxLayout, QHBoxLayout, QLabel,
         QSizePolicy, QToolButton, QFileDialog,
     )
-    from PyQt6.QtGui import QImage, QPainter
+    from PyQt6.QtGui import QImage, QPainter, QShortcut, QKeySequence
     from PyQt6.QtCore import QSize, Qt, QTimer
 except ImportError:
     from PyQt5.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-        QSizePolicy, QToolButton, QFileDialog,
+        QSizePolicy, QToolButton, QFileDialog, QShortcut,
     )
     from PyQt5.QtGui import QImage, QPainter
     from PyQt5.QtCore import QSize, Qt, QTimer
+    from PyQt5.QtGui import QKeySequence
 
 from krita import DockWidget, DockWidgetFactory, DockWidgetFactoryBase, Krita
 
@@ -113,7 +114,7 @@ class ComicsPreviewDocker(DockWidget):
         self._pages = []          # list[str]  relative paths from comicConfig.json
         self._project_name = ""
         self._current_index = 0
-        self._spread_mode = False
+        self._spread_mode = True
         self._use_merged = False  # False → preview.png  True → mergedimage.png
         self._rtl = False         # True = rightToLeft (manga)
 
@@ -151,6 +152,7 @@ class ComicsPreviewDocker(DockWidget):
         self._spread_btn.setText("▣")
         self._spread_btn.setToolTip("Toggle two-page spread view")
         self._spread_btn.setCheckable(True)
+        self._spread_btn.setChecked(True)  # spread on by default
         self._spread_btn.toggled.connect(self._slot_toggle_spread)
         top.addWidget(self._spread_btn)
 
@@ -179,7 +181,7 @@ class ComicsPreviewDocker(DockWidget):
         self._right_viewer = PageViewer(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
-        self._right_viewer.hide()
+        # spread is on by default
 
         viewer_layout.addWidget(self._left_viewer)
         viewer_layout.addWidget(self._right_viewer)
@@ -221,6 +223,20 @@ class ComicsPreviewDocker(DockWidget):
         nav.addWidget(self._last_btn)
 
         layout.addLayout(nav)
+
+        # ── keyboard shortcuts (active when dock or a child has focus) ──
+        root.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        ctx = Qt.ShortcutContext.WidgetWithChildrenShortcut
+        for key, slot in (
+            (Qt.Key.Key_Left,  self._slot_prev),
+            (Qt.Key.Key_Right, self._slot_next),
+            (Qt.Key.Key_Home,  self._slot_first),
+            (Qt.Key.Key_End,   self._slot_last),
+        ):
+            sc = QShortcut(QKeySequence(key), root)
+            sc.setContext(ctx)
+            sc.activated.connect(slot)
+
         self.setWidget(root)
 
     # ------------------------------------------------------------------
@@ -334,7 +350,13 @@ class ComicsPreviewDocker(DockWidget):
     # ------------------------------------------------------------------
 
     def _slot_first(self):
-        self._current_index = 0
+        # ⏮ = leftmost button = visually the leftmost page
+        # RTL: leftmost = highest index  /  LTR: leftmost = index 0
+        if self._rtl:
+            if self._pages:
+                self._current_index = len(self._pages) - 1
+        else:
+            self._current_index = 0
         self._refresh_nav()
         self._render()
 
@@ -342,7 +364,7 @@ class ComicsPreviewDocker(DockWidget):
         if not self._pages:
             return
         step = 2 if self._spread_mode else 1
-        # RTL: ◀ button is visually "forward" (higher index)
+        # RTL: ◀ = move left visually = higher index
         if self._rtl:
             self._current_index = min(len(self._pages) - 1, self._current_index + step)
         else:
@@ -354,7 +376,7 @@ class ComicsPreviewDocker(DockWidget):
         if not self._pages:
             return
         step = 2 if self._spread_mode else 1
-        # RTL: ▶ button is visually "backward" (lower index)
+        # RTL: ▶ = move right visually = lower index
         if self._rtl:
             self._current_index = max(0, self._current_index - step)
         else:
@@ -363,8 +385,13 @@ class ComicsPreviewDocker(DockWidget):
         self._render()
 
     def _slot_last(self):
-        if self._pages:
-            self._current_index = len(self._pages) - 1
+        # ⏭ = rightmost button = visually the rightmost page
+        # RTL: rightmost = index 0  /  LTR: rightmost = last index
+        if self._rtl:
+            self._current_index = 0
+        else:
+            if self._pages:
+                self._current_index = len(self._pages) - 1
         self._refresh_nav()
         self._render()
 
@@ -390,7 +417,8 @@ class ComicsPreviewDocker(DockWidget):
         has = total > 0
         can_go_lower = has and idx > 0
         can_go_higher = has and idx < total - 1
-        # RTL: ⏮◀ advance the story (higher index); ▶⏭ go back (lower index)
+        # RTL: ⏮◀ are the "advance" buttons (toward higher index, i.e. visually left)
+        #       ▶⏭ are the "back" buttons (toward lower index, i.e. visually right)
         if self._rtl:
             self._first_btn.setEnabled(can_go_higher)
             self._prev_btn.setEnabled(can_go_higher)
