@@ -45,7 +45,7 @@ DOCKER_ID = "comics_preview_docker"
 DOCKER_TITLE = "Comics Preview"
 
 # How many directory levels to walk up when searching for comicConfig.json.
-_CONFIG_SEARCH_DEPTH = 5
+_CONFIG_SEARCH_DEPTH = 2
 
 
 class PageViewer(QWidget):
