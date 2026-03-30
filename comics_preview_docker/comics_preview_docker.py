@@ -118,6 +118,10 @@ class ComicsPreviewDocker(DockWidget):
         self._use_merged = False  # False → preview.png  True → mergedimage.png
         self._rtl = False         # True = rightToLeft (manga)
 
+        self._auto_reload_timer = QTimer(self)
+        self._auto_reload_timer.setInterval(5000)  # 5 seconds
+        self._auto_reload_timer.timeout.connect(self._slot_reload)
+
         self._build_ui()
         self._refresh_nav()
 
@@ -166,6 +170,22 @@ class ComicsPreviewDocker(DockWidget):
         self._hq_btn.setCheckable(True)
         self._hq_btn.toggled.connect(self._slot_toggle_quality)
         top.addWidget(self._hq_btn)
+
+        self._reload_btn = QToolButton()
+        self._reload_btn.setText("🔄")
+        self._reload_btn.setToolTip("Reload project (re-read comicConfig.json and refresh images)")
+        self._reload_btn.clicked.connect(self._slot_reload)
+        top.addWidget(self._reload_btn)
+
+        self._auto_reload_btn = QToolButton()
+        self._auto_reload_btn.setText("⟳")
+        self._auto_reload_btn.setToolTip(
+            "Auto-reload: automatically reload the project every 5 seconds.\n"
+            "Useful when page order is being changed externally."
+        )
+        self._auto_reload_btn.setCheckable(True)
+        self._auto_reload_btn.toggled.connect(self._slot_toggle_auto_reload)
+        top.addWidget(self._auto_reload_btn)
 
         layout.addLayout(top)
 
@@ -406,6 +426,32 @@ class ComicsPreviewDocker(DockWidget):
     def _slot_toggle_quality(self, checked):
         self._use_merged = checked
         self._render()
+
+    def _slot_reload(self):
+        """Re-read comicConfig.json and refresh the current view."""
+        if not self._config_path or not os.path.exists(self._config_path):
+            return
+        # Remember the current page filename so we can restore position after reload.
+        current_page_rel = (
+            self._pages[self._current_index]
+            if self._pages and 0 <= self._current_index < len(self._pages)
+            else None
+        )
+        self._load_project(self._config_path)
+        # Restore position by filename if possible.
+        if current_page_rel is not None:
+            for i, rel in enumerate(self._pages):
+                if os.path.normcase(rel) == os.path.normcase(current_page_rel):
+                    self._current_index = i
+                    break
+        self._refresh_nav()
+        self._render()
+
+    def _slot_toggle_auto_reload(self, checked):
+        if checked:
+            self._auto_reload_timer.start()
+        else:
+            self._auto_reload_timer.stop()
 
     # ------------------------------------------------------------------
     # State helpers
